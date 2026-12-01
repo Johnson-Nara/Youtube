@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidBibleStory(data, userId, storyId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'storyHash', 'title', 'category',
+          'format', 'language', 'voice', 'durationSeconds',
+          'resolution', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'storyHash', 'title', 'category',
+          'format', 'language', 'voice', 'durationSeconds',
+          'resolution', 'status', 'youtubeVideoId', 'scheduledAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == storyId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.storyHash is string && data.storyHash.size() >= 4 && data.storyHash.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.format in ['shorts', 'video', 'image-video']
+        && data.language in ['en', 'ta']
+        && data.voice in ['narrator', 'boy', 'girl']
+        && data.durationSeconds is number && data.durationSeconds >= 10 && data.durationSeconds <= 600
+        && data.resolution is string && data.resolution.size() >= 3 && data.resolution.size() <= 32
+        && data.status in ['draft', 'rendered', 'approved', 'scheduled', 'uploaded']
+        && (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 64))
+        && (!('scheduledAt' in data) || (data.scheduledAt is string && data.scheduledAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/stories/{storyId} {
+      allow get: if isValidId(userId) && isValidId(storyId) && isSignedIn() && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(userId)
+        && isValidId(storyId)
+        && isVerifiedOwner(userId)
+        && isValidBibleStory(incoming(), userId, storyId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidId(storyId)
+        && isVerifiedOwner(userId)
+        && isValidBibleStory(incoming(), userId, storyId)
+        && existing().status != 'uploaded'
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'youtubeVideoId', 'scheduledAt', 'updatedAt', 'voice', 'language'
+        ]);
+
+      allow delete: if isValidId(userId)
+        && isValidId(storyId)
+        && isVerifiedOwner(userId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

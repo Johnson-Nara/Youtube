@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "BibleStoryRecord": {
+      "title": "BibleStoryRecord",
+      "description": "A generated Bible kids story, rendering configuration, and YouTube upload status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storyHash": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "format": {
+          "type": "string",
+          "enum": ["shorts", "video", "image-video"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "ta"]
+        },
+        "voice": {
+          "type": "string",
+          "enum": ["narrator", "boy", "girl"]
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "resolution": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "rendered", "approved", "scheduled", "uploaded"]
+        },
+        "youtubeVideoId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scheduledAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "storyHash",
+        "title",
+        "category",
+        "format",
+        "language",
+        "voice",
+        "durationSeconds",
+        "resolution",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/stories/{storyId}": {
+      "schema": {
+        "$ref": "#/entities/BibleStoryRecord"
+      },
+      "description": "User-owned generated Bible kids stories and YouTube publishing statuses."
+    }
+  }
+}
